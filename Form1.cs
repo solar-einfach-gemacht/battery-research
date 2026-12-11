@@ -21,11 +21,11 @@ namespace PylontechInspector
         private static readonly string[] QuickCommands = { "stat", "log" };
 
         // Vollstaendiges Auslesen:
-        // - datalist event / datalist history liefern die komplette Tabellen-Uebersicht
-        // - zusaetzlich werden im Voll-Modus alle einzelnen Event-Details (data event 0..N-1)
-        //   anhand von "Data Items" aus "stat" einzeln abgefragt.
+        // - Basisbefehle + datalist (mit Parameter "item")
+        // - zusaetzlich werden im Voll-Modus alle einzelnen Event- und History-Datensaetze
+        //   anhand von "Data Items" und "HisData Items" aus "stat" einzeln abgefragt.
         private static readonly string[] FullCommands =
-            { "help", "info", "stat", "log", "soh", "bat", "pwr", "datalist event", "datalist history", "data history" };
+            { "help", "info", "stat", "log", "soh", "bat", "pwr", "datalist event item", "datalist history item" };
 
         private readonly ComboBox portBox;
         private readonly NumericUpDown akkuNrBox;
@@ -172,6 +172,7 @@ namespace PylontechInspector
             combined.AppendLine($"Port: {port}, Akku-Nr.: {akkuNr}");
             string? serial = null;
             int dataEventCount = 0;
+            int dataHistoryCount = 0;
 
             using (var client = new PylontechClient(port))
             {
@@ -198,48 +199,26 @@ namespace PylontechInspector
                     combined.AppendLine().AppendLine($"===== {cmd} =====").AppendLine(result);
 
                     if (cmd == "info") serial ??= ExtractSerial(result);
-                    if (cmd == "stat") dataEventCount = ExtractInt(result, @"Data Items\s*:\s*(\d+)");
+                    if (cmd == "stat")
+                    {
+                        dataEventCount = ExtractInt(result, @"Data Items\s*:\s*(\d+)");
+                        dataHistoryCount = ExtractInt(result, @"HisData Items\s*:\s*(\d+)");
+                    }
 
                     log.Report(Preview(result) + "\r\n");
                 }
 
-                // Im Voll-Modus alle einzelnen Event-Details (inkl. Einzelzellen) auslesen
+                // Im Voll-Modus alle einzelnen Event- und History-Datensaetze (inkl. Einzelzellen) auslesen
                 if (mode == "voll")
                 {
-                    var allEvents = new StringBuilder();
                     int fileIdx = commands.Length + 1;
 
-                    if (dataEventCount > 0)
-                    {
-                        log.Report($"\r\n--- Lese alle {dataEventCount} Event-Details einzeln (data event 0..{dataEventCount - 1}) ---\r\n");
-                        for (int idx = 0; idx < dataEventCount; idx++)
-                        {
-                            token.ThrowIfCancellationRequested();
-                            string cmd = $"data event {idx}";
-                            status.Report($"Event-Details {idx + 1}/{dataEventCount} ({cmd}) ...");
+                    ReadIndexedSeries(client, "data event", "Event-Details", dataEventCount,
+                        folder, $"{fileIdx:00}_data_event_alle.txt", combined, log, status, token);
+                    fileIdx++;
 
-                            string res = client.SendCommand(cmd,
-                                idleTimeout: TimeSpan.FromSeconds(3),
-                                maxDuration: TimeSpan.FromSeconds(30),
-                                token: token);
-
-                            allEvents.AppendLine($"--- {cmd} ---").AppendLine(res);
-                        }
-                    }
-                    else
-                    {
-                        status.Report("Lese data event ...");
-                        string res = client.SendCommand("data event",
-                            idleTimeout: TimeSpan.FromSeconds(5),
-                            maxDuration: TimeSpan.FromMinutes(2),
-                            token: token);
-                        allEvents.AppendLine(res);
-                    }
-
-                    string eventsText = allEvents.ToString();
-                    File.WriteAllText(Path.Combine(folder, $"{fileIdx:00}_data_event_alle.txt"), eventsText);
-                    combined.AppendLine().AppendLine("===== data event (alle) =====").AppendLine(eventsText);
-                    log.Report(Preview(eventsText) + "\r\n");
+                    ReadIndexedSeries(client, "data history", "History-Details", dataHistoryCount,
+                        folder, $"{fileIdx:00}_data_history_alle.txt", combined, log, status, token);
                 }
             }
 
@@ -259,6 +238,45 @@ namespace PylontechInspector
             if (File.Exists(zip)) File.Delete(zip);
             ZipFile.CreateFromDirectory(folder, zip);
             return folder;
+        }
+
+        private static void ReadIndexedSeries(PylontechClient client, string baseCmd, string label, int count,
+                                              string folder, string fileName, StringBuilder combined,
+                                              IProgress<string> log, IProgress<string> status, CancellationToken token)
+        {
+            var sb = new StringBuilder();
+
+            if (count > 0)
+            {
+                log.Report($"\r\n--- Lese alle {count} {label} einzeln ({baseCmd} 0..{count - 1}) ---\r\n");
+                for (int idx = 0; idx < count; idx++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    string cmd = $"{baseCmd} {idx}";
+                    status.Report($"{label} {idx + 1}/{count} ({cmd}) – {sb.Length / 1024} KB");
+
+                    string res = client.SendCommand(cmd,
+                        idleTimeout: TimeSpan.FromSeconds(3),
+                        maxDuration: TimeSpan.FromSeconds(30),
+                        token: token);
+
+                    sb.AppendLine($"--- {cmd} ---").AppendLine(res);
+                }
+            }
+            else
+            {
+                status.Report($"Lese {baseCmd} ...");
+                string res = client.SendCommand(baseCmd,
+                    idleTimeout: TimeSpan.FromSeconds(5),
+                    maxDuration: TimeSpan.FromMinutes(2),
+                    token: token);
+                sb.AppendLine(res);
+            }
+
+            string text = sb.ToString();
+            File.WriteAllText(Path.Combine(folder, fileName), text);
+            combined.AppendLine().AppendLine($"===== {baseCmd} (alle) =====").AppendLine(text);
+            log.Report(Preview(text) + "\r\n");
         }
 
         private static string Preview(string text)
