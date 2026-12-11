@@ -20,11 +20,12 @@ namespace PylontechInspector
         // Schnell-Check wie bisher
         private static readonly string[] QuickCommands = { "stat", "log" };
 
-        // Vollständiges Auslesen. Unbekannte Befehle schaden nicht: Die Antwort
-        // (auch eine Fehlermeldung) wird gespeichert. "help" zeigt, welche
-        // Befehle die jeweilige Firmware kennt.
+        // Vollstaendiges Auslesen:
+        // - datalist event / datalist history liefern die komplette Tabellen-Uebersicht
+        // - zusaetzlich werden im Voll-Modus alle einzelnen Event-Details (data event 0..N-1)
+        //   anhand von "Data Items" aus "stat" einzeln abgefragt.
         private static readonly string[] FullCommands =
-            { "help", "info", "stat", "log", "soh", "bat", "pwr", "data event", "data history" };
+            { "help", "info", "stat", "log", "soh", "bat", "pwr", "datalist event", "datalist history", "data history" };
 
         private readonly ComboBox portBox;
         private readonly NumericUpDown akkuNrBox;
@@ -170,6 +171,7 @@ namespace PylontechInspector
             combined.AppendLine($"Zeitpunkt: {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
             combined.AppendLine($"Port: {port}, Akku-Nr.: {akkuNr}");
             string? serial = null;
+            int dataEventCount = 0;
 
             using (var client = new PylontechClient(port))
             {
@@ -181,7 +183,7 @@ namespace PylontechInspector
                     token.ThrowIfCancellationRequested();
                     string cmd = commands[i];
                     string step = $"Befehl {i + 1}/{commands.Length}: {cmd}";
-                    bool big = cmd.StartsWith("data");
+                    bool big = cmd.StartsWith("data") || cmd == "log";
 
                     status.Report(step + " ...");
                     log.Report($"\r\n--- Sende Befehl: {cmd} ---\r\n");
@@ -196,7 +198,48 @@ namespace PylontechInspector
                     combined.AppendLine().AppendLine($"===== {cmd} =====").AppendLine(result);
 
                     if (cmd == "info") serial ??= ExtractSerial(result);
+                    if (cmd == "stat") dataEventCount = ExtractInt(result, @"Data Items\s*:\s*(\d+)");
+
                     log.Report(Preview(result) + "\r\n");
+                }
+
+                // Im Voll-Modus alle einzelnen Event-Details (inkl. Einzelzellen) auslesen
+                if (mode == "voll")
+                {
+                    var allEvents = new StringBuilder();
+                    int fileIdx = commands.Length + 1;
+
+                    if (dataEventCount > 0)
+                    {
+                        log.Report($"\r\n--- Lese alle {dataEventCount} Event-Details einzeln (data event 0..{dataEventCount - 1}) ---\r\n");
+                        for (int idx = 0; idx < dataEventCount; idx++)
+                        {
+                            token.ThrowIfCancellationRequested();
+                            string cmd = $"data event {idx}";
+                            status.Report($"Event-Details {idx + 1}/{dataEventCount} ({cmd}) ...");
+
+                            string res = client.SendCommand(cmd,
+                                idleTimeout: TimeSpan.FromSeconds(3),
+                                maxDuration: TimeSpan.FromSeconds(30),
+                                token: token);
+
+                            allEvents.AppendLine($"--- {cmd} ---").AppendLine(res);
+                        }
+                    }
+                    else
+                    {
+                        status.Report("Lese data event ...");
+                        string res = client.SendCommand("data event",
+                            idleTimeout: TimeSpan.FromSeconds(5),
+                            maxDuration: TimeSpan.FromMinutes(2),
+                            token: token);
+                        allEvents.AppendLine(res);
+                    }
+
+                    string eventsText = allEvents.ToString();
+                    File.WriteAllText(Path.Combine(folder, $"{fileIdx:00}_data_event_alle.txt"), eventsText);
+                    combined.AppendLine().AppendLine("===== data event (alle) =====").AppendLine(eventsText);
+                    log.Report(Preview(eventsText) + "\r\n");
                 }
             }
 
@@ -229,6 +272,12 @@ namespace PylontechInspector
         {
             Match m = Regex.Match(info, @"Barcode\s*:\s*(\S+)", RegexOptions.IgnoreCase);
             return m.Success ? m.Groups[1].Value : null;
+        }
+
+        private static int ExtractInt(string text, string pattern)
+        {
+            Match m = Regex.Match(text, pattern, RegexOptions.IgnoreCase);
+            return m.Success && int.TryParse(m.Groups[1].Value, out int val) ? val : 0;
         }
 
         private static string SafeName(string name)
