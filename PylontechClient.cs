@@ -9,10 +9,11 @@ namespace PylontechInspector
     {
         private readonly SerialPort _port;
 
-        // Bisher hat "\n" funktioniert. Falls ein Akku nicht reagiert, "\r" probieren.
-        private const string Enter = "\n";
+        // Pylontech-Konsolen erwarten fuer Befehle und "Press [Enter] to be continued"
+        // ein einzelnes Carriage Return ("\r"). Bei "\n" bricht das Weiterblaettern ab.
+        private const string Enter = "\r";
 
-        // Texte, mit denen die Konsole lange Ausgaben seitenweise anhält.
+        // Texte, mit denen die Konsole lange Ausgaben seitenweise anhaelt.
         private static readonly string[] PagingMarkers = { "Press [Enter]", "be continued" };
 
         public PylontechClient(string portName)
@@ -43,8 +44,8 @@ namespace PylontechInspector
 
         /// <summary>
         /// Sendet einen Befehl und liest, bis der Prompt "pylon>" kommt oder
-        /// für idleTimeout keine Daten mehr eintreffen. Seitenumbrüche werden
-        /// automatisch mit Enter bestätigt.
+        /// fuer idleTimeout keine Daten mehr eintreffen. Seitenumbrueche werden
+        /// automatisch mit Enter ("\r") bestaetigt.
         /// </summary>
         public string SendCommand(string command, TimeSpan idleTimeout, TimeSpan maxDuration,
                                   CancellationToken token, Action<int>? onProgress = null)
@@ -78,7 +79,7 @@ namespace PylontechInspector
                     }
                     else
                     {
-                        // Nur das Ende neu durchsuchen, damit große Ausgaben nicht bremsen
+                        // Nur das Ende neu durchsuchen, damit grosse Ausgaben nicht bremsen
                         scanPos = Math.Max(scanPos, sb.Length - 64);
                     }
 
@@ -94,7 +95,7 @@ namespace PylontechInspector
 
                 if (DateTime.UtcNow - start > maxDuration)
                 {
-                    sb.Append("\r\n[ABBRUCH: Zeitlimit für diesen Befehl erreicht]\r\n");
+                    sb.Append("\r\n[ABBRUCH: Zeitlimit fuer diesen Befehl erreicht]\r\n");
                     break;
                 }
             }
