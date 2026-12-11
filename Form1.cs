@@ -21,9 +21,9 @@ namespace PylontechInspector
         private static readonly string[] QuickCommands = { "stat", "log" };
 
         // Vollstaendiges Auslesen:
-        // - Basisbefehle + datalist (mit Parameter "item")
-        // - zusaetzlich werden im Voll-Modus alle einzelnen Event- und History-Datensaetze
-        //   anhand von "Data Items" und "HisData Items" aus "stat" einzeln abgefragt.
+        // - Basisbefehle + komplette Event- und History-Tabellen (datalist ... item)
+        // - zusaetzlich werden im Voll-Modus alle einzelnen Event-Details (data event 0..N-1)
+        //   inkl. Einzelzellspannungen anhand von "Data Items" aus "stat" abgefragt.
         private static readonly string[] FullCommands =
             { "help", "info", "stat", "log", "soh", "bat", "pwr", "datalist event item", "datalist history item" };
 
@@ -172,7 +172,6 @@ namespace PylontechInspector
             combined.AppendLine($"Port: {port}, Akku-Nr.: {akkuNr}");
             string? serial = null;
             int dataEventCount = 0;
-            int dataHistoryCount = 0;
 
             using (var client = new PylontechClient(port))
             {
@@ -199,26 +198,17 @@ namespace PylontechInspector
                     combined.AppendLine().AppendLine($"===== {cmd} =====").AppendLine(result);
 
                     if (cmd == "info") serial ??= ExtractSerial(result);
-                    if (cmd == "stat")
-                    {
-                        dataEventCount = ExtractInt(result, @"Data Items\s*:\s*(\d+)");
-                        dataHistoryCount = ExtractInt(result, @"HisData Items\s*:\s*(\d+)");
-                    }
+                    if (cmd == "stat") dataEventCount = ExtractInt(result, @"Data Items\s*:\s*(\d+)");
 
                     log.Report(Preview(result) + "\r\n");
                 }
 
-                // Im Voll-Modus alle einzelnen Event- und History-Datensaetze (inkl. Einzelzellen) auslesen
+                // Im Voll-Modus alle einzelnen Event-Details (inkl. Einzelzellen) auslesen
                 if (mode == "voll")
                 {
                     int fileIdx = commands.Length + 1;
-
                     ReadIndexedSeries(client, "data event", "Event-Details", dataEventCount,
                         folder, $"{fileIdx:00}_data_event_alle.txt", combined, log, status, token);
-                    fileIdx++;
-
-                    ReadIndexedSeries(client, "data history", "History-Details", dataHistoryCount,
-                        folder, $"{fileIdx:00}_data_history_alle.txt", combined, log, status, token);
                 }
             }
 
