@@ -79,7 +79,6 @@ namespace PylontechInspector
                     }
                     else
                     {
-                        // Nur das Ende neu durchsuchen, damit grosse Ausgaben nicht bremsen
                         scanPos = Math.Max(scanPos, sb.Length - 64);
                     }
 
@@ -88,9 +87,9 @@ namespace PylontechInspector
                 else
                 {
                     double quietMs = (DateTime.UtcNow - lastData).TotalMilliseconds;
-                    if (promptSeen && quietMs > 400) break;
+                    if (promptSeen && quietMs > 50) break;
                     if (quietMs > idleTimeout.TotalMilliseconds) break;
-                    Thread.Sleep(30);
+                    Thread.Sleep(15);
                 }
 
                 if (DateTime.UtcNow - start > maxDuration)
