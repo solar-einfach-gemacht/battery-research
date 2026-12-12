@@ -84,7 +84,7 @@ Kopiere einfach diese Vorlage in deine Nachricht und fülle aus, was dir bekannt
 
 ## Wohin einsenden?
 
-* **Einsendung per E-Mail / Upload:** `[HIER DEINE E-MAIL-ADRESSE ODER UPLOAD-LINK EINFÜGEN]`
+* **Einsendung per E-Mail / Upload:** `[pylontech-research@web.de]`
 * **Projektvorstellung (Video):** `[OPTIONAL: LINK ZUM YOUTUBE-VIDEO EINFÜGEN]`
 
 *(Bitte nur Daten eigener Akkus oder mit ausdrücklicher Zustimmung des Eigentümers einsenden.)*
