@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release-Version (z. B. v1.0.0)'
+        description: 'Release-Version (z. B. v1.2.0)'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.2.0'
   push:
     tags:
       - 'v*'
@@ -40,7 +40,7 @@ jobs:
           -p:EnableCompressionInSingleFile=true
           -o ./publish
 
-      - name: Release mit EXE erstellen
+      - name: Release mit EXE und Python-Skript erstellen
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
@@ -48,3 +48,4 @@ jobs:
           generate_release_notes: true
           files: |
             ./publish/*.exe
+            pylontech_inspector.py
