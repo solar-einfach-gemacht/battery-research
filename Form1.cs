@@ -164,10 +164,8 @@ namespace PylontechInspector
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 45));
             table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 55));
 
-            // 1. Modell
-            modellBox = new ComboBox { Dock = DockStyle.Fill, Font = uiFont, DropDownStyle = ComboBoxStyle.DropDown };
-            modellBox.Items.AddRange(new object[]
-                { "", "US2000B", "US2000C", "US3000B", "US3000C", "US5000", "UP2500", "UP5000", "Force L1", "Force L2" });
+            // 1. Modell (nur US-Baureihen)
+            modellBox = MakeDropDown(uiFont, SelectPlaceholder, "US2000B", "US2000C", "US2000D", "US3000B", "US3000C", "US3000D", "US5000");
 
             // 2. Baujahr / Inbetriebnahme
             baujahrBox = new TextBox { Dock = DockStyle.Fill, Font = uiFont, PlaceholderText = "MM/JJJJ (z. B. 03/2023)" };
@@ -274,7 +272,7 @@ namespace PylontechInspector
             // 16. Einwilligung (Pflicht)
             einwilligungBox = MakeDropDown(uiFont, SelectPlaceholder, "ja", "nein");
 
-            AddSheetRow(table, "Modell (oder andere eintippen):", modellBox, uiFont);
+            AddSheetRow(table, "Modell:", modellBox, uiFont);
             AddSheetRow(table, "Baujahr / Inbetriebnahme (MM/JJJJ):", baujahrBox, uiFont);
             AddSheetRow(table, "Neu oder gebraucht gekauft:", kaufzustandBox, uiFont);
             AddSheetRow(table, "Anzahl Akkus im Verbund / Position:", stackPanel, uiFont);
@@ -478,7 +476,7 @@ namespace PylontechInspector
                 if (cb.Checked) auffList.Add(cb.Text);
 
             return new DatenblattSnapshot(
-                Modell: modellBox.Text.Trim(),
+                Modell: CleanCombo(modellBox),
                 Baujahr: baujahrBox.Text.Trim(),
                 Kaufzustand: CleanCombo(kaufzustandBox),
                 StackAnzahl: stackAnzahlBox.Text.Trim(),
